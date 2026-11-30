@@ -182,33 +182,6 @@ typedef struct {
 } window_t;
 
 
-// _Bool start_window(window_t* window, char* title, int width, int height, int flags);
-// _Bool start_opengl(window_t* window);
-// void update_window(window_t* window);
-// void opengl_swap_buffers(window_t* window);
-
-CORE window_t vid_init_window(char* title, int width, int height, int flags);
-CORE void vid_toggle_fullscreen(window_t* win);
-CORE void vid_set_fullscreen(window_t* win, bool enabled);
-CORE void vid_grab_pointer(window_t* vid);
-CORE void vid_release_pointer(window_t* vid);
-CORE void vid_poll_events(window_t* win);
-CORE _Bool vid_message_box(char* title, char* msg, char* yesOption, char* noOption);
-
-CORE void sys_set_clipboard(char* str);
-CORE void sys_get_clipboard(char* buffer, int len);
-
-CORE void vid_init_metal(window_t* win);
-CORE void vid_init_opengl(window_t* win);
-CORE void vid_present_opengl(window_t* win);
-
-static inline void _update_button(vid_button_t *button, _Bool new_state) {
-	button->pressed = new_state && !button->down;
-	button->released = !new_state && button->down;
-	button->down = new_state;
-}
-
-
 #ifdef __SDL__
 typedef enum {
 	KEY_A=4, KEY_B=5, KEY_C=6, KEY_D=7, KEY_E=8, KEY_F=9, KEY_G=10, KEY_H=11, KEY_I=12, KEY_J=13,
@@ -301,6 +274,37 @@ typedef enum {
 	KEY_DELETE=VK_DELETE, KEY_HOME=VK_HOME, KEY_END=VK_END,
 } sys_key_code_t;
 #endif
+
+
+// _Bool start_window(window_t* window, char* title, int width, int height, int flags);
+// _Bool start_opengl(window_t* window);
+// void update_window(window_t* window);
+// void opengl_swap_buffers(window_t* window);
+
+CORE window_t vid_init_window(char* title, int width, int height, int flags);
+CORE void vid_toggle_fullscreen(window_t* win);
+CORE void vid_set_fullscreen(window_t* win, bool enabled);
+CORE void vid_grab_pointer(window_t* vid);
+CORE void vid_release_pointer(window_t* vid);
+CORE void vid_poll_events(window_t* win);
+CORE vid_button_t vid_get_key_state(window_t* vid, sys_key_code_t keycode);
+CORE bool vid_key_down(window_t* vid, sys_key_code_t keycode);
+CORE bool vid_key_pressed(window_t* vid, sys_key_code_t keycode);
+CORE bool vid_key_released(window_t* vid, sys_key_code_t keycode);
+CORE _Bool vid_message_box(char* title, char* msg, char* yesOption, char* noOption);
+
+CORE void sys_set_clipboard(char* str);
+CORE void sys_get_clipboard(char* buffer, int len);
+
+CORE void vid_init_metal(window_t* win);
+CORE void vid_init_opengl(window_t* win);
+CORE void vid_present_opengl(window_t* win);
+
+static inline void _update_button(vid_button_t *button, _Bool new_state) {
+	button->pressed = new_state && !button->down;
+	button->released = !new_state && button->down;
+	button->down = new_state;
+}
 
 
 #	ifdef CORE_IMPL
