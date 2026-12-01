@@ -549,10 +549,9 @@ gltf_model_t gltf_load(void* data)
 	gltf_chunk_t* jsonChunk = (gltf_chunk_t*)(header + 1);
 	gltf_chunk_t* dataChunk = (gltf_chunk_t*)(data + sizeof(gltf_header_t) + sizeof(gltf_chunk_t) + jsonChunk->length);
 
-	print((char*)jsonChunk->data);
 	json_value_t* json = Json_Parse(jsonChunk->data, jsonChunk->length);
 	// Json_PrintValue(json);
-	_Json_OutputValueToFile("build/gltf_header.json", json);
+	// _Json_OutputValueToFile("build/gltf_header.json", json);
 
 	json_value_t* meshes = Json_ObjGetArray(json, "meshes");
 	json_value_t* accessors = Json_GetArray(json, "accessors");
@@ -680,7 +679,7 @@ gltf_model_t gltf_load(void* data)
 
 			json_value_t* uvBufferView = Json_GetObj(bufferViews, Json_GetInt(uvAccessorObj, "bufferView"));
 
-			Json_PrintValue(indexAccessorObj);
+			// Json_PrintValue(indexAccessorObj);
 			char* indexType = Json_GetStr(indexAccessorObj, "type");
 			gltf_accessor_t indexAccessor = GLTF_CreateAccessor(
 				dataChunk->data + indexByteOffset,
@@ -763,7 +762,6 @@ gltf_model_t gltf_load(void* data)
 						// strbreplace(textureFilename, ".png", ".bmp", strsize(textureFilename));
 						char* filename = strreplace(textureFilename->s, ".png", ".bmp");
 						filename = strformat("assets/%s", filename);
-						print("texture name: %s \n", filename);
 
 						strbcopy(mesh->textureFile, filename, sizeof(mesh->textureFile));
 					}

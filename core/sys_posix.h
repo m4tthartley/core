@@ -553,19 +553,18 @@ CORE_DYLIB_FUNC dylib_t sys_load_lib(char *file) {
 
 	snprintf(path, 255, file, file);
 
+	// TODO: I think we probably want some kind define flag
+	// 		like CORE_ENABLE_ERROR_PRINTING, and only print stuff
+	// 		like this when its defined, cause it's possibly usful for
+	// 		debugging but you don't really want it in real code
 	file_t test = sys_open(path);
 	if (!test) {
 		// print_error("Unable to open library: %s", path);
 		sys_print_err("Unable to open library: ");
 		sys_print_err(path);
 		sys_print_err("\n");
-	} else {
-		// print("Found library: %s", path);
-		sys_print_err("Found library: ");
-		sys_print_err(path);
-		sys_print_err("\n");
-		sys_close(test);
 	}
+	sys_close(test);
 
 	lib.handle = dlopen(path, RTLD_LAZY);
 

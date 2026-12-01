@@ -282,6 +282,7 @@ typedef enum {
 // void opengl_swap_buffers(window_t* window);
 
 CORE window_t vid_init_window(char* title, int width, int height, int flags);
+CORE void vid_close_window(window_t* vid);
 CORE void vid_toggle_fullscreen(window_t* win);
 CORE void vid_set_fullscreen(window_t* win, bool enabled);
 CORE void vid_grab_pointer(window_t* vid);

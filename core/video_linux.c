@@ -70,6 +70,10 @@ CORE window_t vid_init_window(char* title, int width, int height, int flags)
 	);
 	// Window window = XCreateSimpleWindow(display, parent, 100, 100, width, height, 0, 0, 0);
 
+	// Remap the DeleteWindow message?
+	Atom wmDeleteWindow = XInternAtom(display, "WM_DELETE_WINDOW", False);
+	XSetWMProtocols(display, window, &wmDeleteWindow, 1);
+
 	XStoreName(display, window, title);
 
 	long eventMask = ClientMessage | StructureNotifyMask |
@@ -77,6 +81,7 @@ CORE window_t vid_init_window(char* title, int width, int height, int flags)
 		ButtonPressMask|ButtonReleaseMask |
 		PointerMotionMask;
 	XSelectInput(display, window, eventMask);
+	XSelectInput(display, root, StructureNotifyMask);
 
 	XMapWindow(display, window);
 	XFlush(display);
@@ -89,78 +94,12 @@ CORE window_t vid_init_window(char* title, int width, int height, int flags)
 	return vid;
 }
 
-CORE void vid_init_opengl(window_t* vid)
+CORE void vid_close_window(window_t* vid)
 {
-	Display* display = vid->sysDisplay;
-
-	int attrs[] = {
-		GLX_RGBA,
-		GLX_DEPTH_SIZE, 24,
-		GLX_DOUBLEBUFFER,
-		None,
-	};
-	XVisualInfo* visualInfo = glXChooseVisual(display, 0, attrs);
-
-	GLXContext context = glXCreateContext(display, visualInfo, 0, TRUE);
-	glXMakeCurrent(display, vid->sysWindow, context);
-
-	vid->sysGLContext = context;
-}
-
-void _init_xinput2(window_t* vid)
-{
-	int event;
-	int error;
-	if (!XQueryExtension(vid->sysDisplay, "XInputExtension", &vid->sysXiOpcode, &event, &error)) {
-		sys_print_err("X11 XInputExtension is not available.");
-		return;
-	}
-
-	int major = 2;
-	int minor = 0;
-	if (XIQueryVersion(vid->sysDisplay, &major, &minor) == BadRequest) {
-		sys_print_err("X11 XInput minimum version is not available.");
-		return;
-	}
-
-	uint8_t maskBits[XIMaskLen(XI_LASTEVENT)] = {0};
-	XISetMask(maskBits, XI_RawMotion);
-
-	XIEventMask mask = {
-		.deviceid = XIAllMasterDevices,
-		.mask_len = sizeof(maskBits),
-		.mask = maskBits
-	};
-	XISelectEvents(vid->sysDisplay, DefaultRootWindow(vid->sysDisplay), &mask, 1);
-}
-
-Cursor __create_blank_pointer(window_t* vid)
-{
-	char data[1] = {0};
-	Pixmap pix = XCreateBitmapFromData(vid->sysDisplay, vid->sysWindow, data, 1, 1);
-	XColor black = {0};
-	Cursor cursor = XCreatePixmapCursor(vid->sysDisplay, pix, pix, &black, &black, 0, 0);
-	XFreePixmap(vid->sysDisplay, pix);
-	return cursor;
-}
-
-CORE void vid_grab_pointer(window_t* vid)
-{
-	if (!vid->pointerGrabbed) {
-		Cursor cursor = __create_blank_pointer(vid);
-		XGrabPointer(vid->sysDisplay, vid->sysWindow, True, PointerMotionMask, GrabModeAsync, GrabModeAsync, vid->sysWindow, cursor, CurrentTime);
-		vid->pointerGrabbed = TRUE;
-		// XFixesHideCursor(vid->sysDisplay, vid->sysWindow);
-	}
-}
-
-CORE void vid_release_pointer(window_t* vid)
-{
-	if (vid->pointerGrabbed) {
-		XUngrabPointer(vid->sysDisplay, CurrentTime);
-		vid->pointerGrabbed = FALSE;
-		// XFixesShowCursor(vid->sysDisplay, vid->sysWindow);
-	}
+	glXMakeCurrent(vid->sysDisplay, None, NULL);
+	glXDestroyContext(vid->sysDisplay, vid->sysGLContext);
+	XDestroyWindow(vid->sysDisplay, vid->sysWindow);
+	XCloseDisplay(vid->sysDisplay);
 }
 
 CORE void vid_poll_events(window_t* vid)
@@ -212,9 +151,20 @@ CORE void vid_poll_events(window_t* vid)
 
 		// printf("event %i \n", event.type);
 		switch (event.type) {
+			case ClientMessage: {
+				Atom wmDeleteWindow = XInternAtom(display, "WM_DELETE_WINDOW", False);
+				if (event.xclient.data.l[0] == wmDeleteWindow) {
+					vid->quit = TRUE;
+					break;
+				}
+			} break;
+
 			case DestroyNotify:
 				vid->quit = TRUE;
+				sys_print("Quit \n");
+				exit(0);
 				break;
+
 			case ResizeRequest:
 				vid->width = event.xresizerequest.width;
 				vid->height = event.xresizerequest.height;
@@ -312,6 +262,80 @@ CORE void vid_poll_events(window_t* vid)
 
 		// 	}
 		// }
+	}
+}
+
+CORE void vid_init_opengl(window_t* vid)
+{
+	Display* display = vid->sysDisplay;
+
+	int attrs[] = {
+		GLX_RGBA,
+		GLX_DEPTH_SIZE, 24,
+		GLX_DOUBLEBUFFER,
+		None,
+	};
+	XVisualInfo* visualInfo = glXChooseVisual(display, 0, attrs);
+
+	GLXContext context = glXCreateContext(display, visualInfo, 0, TRUE);
+	glXMakeCurrent(display, vid->sysWindow, context);
+
+	vid->sysGLContext = context;
+}
+
+void _init_xinput2(window_t* vid)
+{
+	int event;
+	int error;
+	if (!XQueryExtension(vid->sysDisplay, "XInputExtension", &vid->sysXiOpcode, &event, &error)) {
+		sys_print_err("X11 XInputExtension is not available.");
+		return;
+	}
+
+	int major = 2;
+	int minor = 0;
+	if (XIQueryVersion(vid->sysDisplay, &major, &minor) == BadRequest) {
+		sys_print_err("X11 XInput minimum version is not available.");
+		return;
+	}
+
+	uint8_t maskBits[XIMaskLen(XI_LASTEVENT)] = {0};
+	XISetMask(maskBits, XI_RawMotion);
+
+	XIEventMask mask = {
+		.deviceid = XIAllMasterDevices,
+		.mask_len = sizeof(maskBits),
+		.mask = maskBits
+	};
+	XISelectEvents(vid->sysDisplay, DefaultRootWindow(vid->sysDisplay), &mask, 1);
+}
+
+Cursor __create_blank_pointer(window_t* vid)
+{
+	char data[1] = {0};
+	Pixmap pix = XCreateBitmapFromData(vid->sysDisplay, vid->sysWindow, data, 1, 1);
+	XColor black = {0};
+	Cursor cursor = XCreatePixmapCursor(vid->sysDisplay, pix, pix, &black, &black, 0, 0);
+	XFreePixmap(vid->sysDisplay, pix);
+	return cursor;
+}
+
+CORE void vid_grab_pointer(window_t* vid)
+{
+	if (!vid->pointerGrabbed) {
+		Cursor cursor = __create_blank_pointer(vid);
+		XGrabPointer(vid->sysDisplay, vid->sysWindow, True, PointerMotionMask, GrabModeAsync, GrabModeAsync, vid->sysWindow, cursor, CurrentTime);
+		vid->pointerGrabbed = TRUE;
+		// XFixesHideCursor(vid->sysDisplay, vid->sysWindow);
+	}
+}
+
+CORE void vid_release_pointer(window_t* vid)
+{
+	if (vid->pointerGrabbed) {
+		XUngrabPointer(vid->sysDisplay, CurrentTime);
+		vid->pointerGrabbed = FALSE;
+		// XFixesShowCursor(vid->sysDisplay, vid->sysWindow);
 	}
 }
 

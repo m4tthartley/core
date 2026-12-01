@@ -634,8 +634,8 @@ json_value_t* Json_GetValueByKey(json_value_t* value, char* key)
 		v = v->next;
 	}
 
-	print_err("JSON value not found: %s \n", key);
-	// exit(1);
+	// print_err("JSON value not found: %s \n", key);
+
 	return NULL;
 }
 
@@ -814,8 +814,8 @@ json_value_t* Json_ObjGetArray(json_value_t* value, char* key)
 		v = v->next;
 	}
 
-	print_err("JSON array not found: %s \n", key);
-	// exit(1);
+	// print_err("JSON array not found: %s \n", key);
+
 	return NULL;
 }
 
@@ -829,8 +829,8 @@ json_value_t* Json_ArrayGetObj(json_value_t* value, int index)
 	assert(v->type == JSON_OBJECT);
 	return v;
 
-	print_err("JSON obj not found: %i \n", index);
-	// exit(1);
+	// print_err("JSON obj not found: %i \n", index);
+
 	return NULL;
 }
 
@@ -848,7 +848,8 @@ char* Json_ObjGetStr(json_value_t* value, char* key)
 		v = v->next;
 	}
 
-	print_err("JSON item not found: %s \n", key);
+	// print_err("JSON item not found: %s \n", key);
+	
 	exit(1);
 }
 
