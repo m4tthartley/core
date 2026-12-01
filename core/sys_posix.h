@@ -28,6 +28,17 @@
 // 	error_with_source_location(strerror(errno), __FILE__, __LINE__)
 
 
+#if defined(CORE_SYS_DEBUG_PRINT) || defined(CORE_DEBUG_PRINT)
+#	define CORE_PRINT_ERROR(err) sys_print_err_with_function((char*)__FUNCTION__, err)
+#	define CORE_PRINT_FILE_ERROR() sys_print_err_with_function((char*)__FUNCTION__, strerror(errno))
+#	define CORE_PRINT_FILE_ERROR_EX(extra) sys_print_err_with_function_ex((char*)__FUNCTION__, strerror(errno), extra)
+#else
+#	define CORE_PRINT_ERROR(err)
+#	define CORE_PRINT_FILE_ERROR()
+#	define CORE_PRINT_FILE_ERROR_EX(extra)
+#endif
+
+
 file_t logFileDescriptor = -1;
 
 
@@ -55,6 +66,25 @@ void sys_print_err(char* str) {
 		write(logFileDescriptor, str, strlen(str));
 		write(logFileDescriptor, esc_reset, strlen(esc_reset));
 	}
+}
+
+void sys_print_err_with_function(char* function, char* err)
+{
+	sys_print_err(function);
+	sys_print_err(": ");
+	sys_print_err(err);
+	sys_print_err("\n");
+}
+
+void sys_print_err_with_function_ex(char* function, char* err, char* extra)
+{
+	sys_print_err(function);
+	sys_print_err(": ");
+	sys_print_err(err);
+
+	sys_print_err(" (");
+	sys_print_err(extra);
+	sys_print_err(")\n");
 }
 
 
@@ -241,7 +271,7 @@ CORE_TIME_FUNC char* sys_format_time(time_t timestamp) {
 
 
 // Files
-_Bool _sys_valid_handle(file_t file) {
+_Bool core_file_handle_valid(file_t file) {
 	return (file != -1);
 }
 
@@ -257,13 +287,8 @@ CORE_FILE_FUNC file_t sys_open(char* path) {
 		close(handle);
 		handle = newFd;
 	}
-	if(!_sys_valid_handle(handle)) {
-		sys_print_err(strerror(errno));
-		sys_print_err(": ");
-		sys_print_err(path);
-		sys_print_err("\n");
-		// if (errno != EACCES) {
-		// }
+	if(!core_file_handle_valid(handle)) {
+		CORE_PRINT_FILE_ERROR_EX(path);
 		return 0;
 	}
 	return handle;
@@ -278,10 +303,8 @@ CORE_FILE_FUNC file_t sys_create(char* path) {
 		close(handle);
 		handle = newFd;
 	}
-	if(!_sys_valid_handle(handle)) {
-		// _print_file_error();
-		sys_print_err(strerror(errno));
-		sys_print_err("\n");
+	if(!core_file_handle_valid(handle)) {
+		CORE_PRINT_FILE_ERROR_EX(path);
 		return 0;
 	}
 	return handle;
@@ -290,13 +313,11 @@ CORE_FILE_FUNC file_t sys_create(char* path) {
 CORE_FILE_FUNC size_t sys_read(file_t file, size_t offset, void* buffer, size_t size) {
 	ssize_t result = pread(file, buffer, size, offset);
 	if (result == -1) {
-		sys_print_err(strerror(errno));
-		sys_print_err("\n");
+		CORE_PRINT_FILE_ERROR();
 		return 0;
 	}
 	if (result != size) {
-		sys_print_err(strerror(errno));
-		sys_print_err("\n");
+		CORE_PRINT_FILE_ERROR();
 	}
 	return result;
 }
@@ -304,13 +325,11 @@ CORE_FILE_FUNC size_t sys_read(file_t file, size_t offset, void* buffer, size_t 
 CORE_FILE_FUNC size_t sys_write(file_t file, size_t offset, void* buffer, size_t size) {
 	ssize_t result = pwrite(file, buffer, size, offset);
 	if (result == -1) {
-		sys_print_err(strerror(errno));
-		sys_print_err("\n");
+		CORE_PRINT_FILE_ERROR();
 		return 0;
 	}
 	if (result != size) {
-		sys_print_err(strerror(errno));
-		sys_print_err("\n");
+		CORE_PRINT_FILE_ERROR();
 	}
 	return result;
 }
@@ -318,13 +337,11 @@ CORE_FILE_FUNC size_t sys_write(file_t file, size_t offset, void* buffer, size_t
 CORE_FILE_FUNC size_t sys_write_seq(file_t file, void* buffer, size_t size) {
 	ssize_t result = write(file, buffer, size);
 	if (result == -1) {
-		sys_print_err(strerror(errno));
-		sys_print_err("\n");
+		CORE_PRINT_FILE_ERROR();
 		return 0;
 	}
 	if (result != size) {
-		sys_print_err(strerror(errno));
-		sys_print_err("\n");
+		CORE_PRINT_FILE_ERROR();
 	}
 	return result;
 }
@@ -332,8 +349,7 @@ CORE_FILE_FUNC size_t sys_write_seq(file_t file, void* buffer, size_t size) {
 CORE_FILE_FUNC _Bool sys_truncate(file_t file, size_t size) {
     int result = ftruncate(file, size);
     if (result != 0) {
-        sys_print_err(strerror(errno));
-		sys_print_err("\n");
+        CORE_PRINT_FILE_ERROR();
 		return _False;
     }
     return _True;
@@ -351,8 +367,7 @@ CORE_FILE_FUNC stat_t sys_stat(char* path)
 	struct stat stats;
 	int stat_result = stat(path, &stats);
 	if (stat_result == -1) {
-		sys_print_err(strerror(errno));
-		sys_print_err("\n");
+		CORE_PRINT_FILE_ERROR_EX(path);
 		return result;
 	}
 #ifdef __MACOS__
@@ -379,8 +394,7 @@ CORE_FILE_FUNC stat_t sys_fstat(file_t file)
 	struct stat stats;
 	int stat_result = fstat(file, &stats);
 	if (stat_result == -1) {
-		sys_print_err(strerror(errno));
-		sys_print_err("\n");
+		CORE_PRINT_FILE_ERROR();
 		return result;
 	}
 #ifdef __MACOS__
@@ -408,12 +422,8 @@ CORE_FILE_FUNC file_t sys_open_dir(char* path) {
 		close(handle);
 		handle = newFd;
 	}
-	if(!_sys_valid_handle(handle)) {
-		// if (errno != EACCES) {
-		// 	_print_file_error();
-		// }
-		sys_print_err(strerror(errno));
-		sys_print_err("\n");
+	if(!core_file_handle_valid(handle)) {
+		CORE_PRINT_FILE_ERROR_EX(path);
 		return 0;
 	}
 	return handle;
@@ -428,10 +438,8 @@ CORE_FILE_FUNC file_t sys_create_dir(char* path) {
 		close(handle);
 		handle = newFd;
 	}
-	if(!_sys_valid_handle(handle)) {
-		// _print_file_error();
-		sys_print_err(strerror(errno));
-		sys_print_err("\n");
+	if(!core_file_handle_valid(handle)) {
+		CORE_PRINT_FILE_ERROR_EX(path);
 	}
 	return handle;
 }
@@ -557,22 +565,20 @@ CORE_DYLIB_FUNC dylib_t sys_load_lib(char *file) {
 	// 		like CORE_ENABLE_ERROR_PRINTING, and only print stuff
 	// 		like this when its defined, cause it's possibly usful for
 	// 		debugging but you don't really want it in real code
-	file_t test = sys_open(path);
-	if (!test) {
-		// print_error("Unable to open library: %s", path);
-		sys_print_err("Unable to open library: ");
-		sys_print_err(path);
-		sys_print_err("\n");
-	}
-	sys_close(test);
+	// file_t test = sys_open(path);
+	// if (!test) {
+	// 	// print_error("Unable to open library: %s", path);
+	// 	sys_print_err("Unable to open library: ");
+	// 	sys_print_err(path);
+	// 	sys_print_err("\n");
+	// }
+	// sys_close(test);
 
 	lib.handle = dlopen(path, RTLD_LAZY);
 
 	if (!lib.handle) {
 		char* error = dlerror();
-		sys_print_err("Error loading library: ");
-		sys_print_err(error);
-		sys_print_err("\n");
+		CORE_PRINT_ERROR(error);
 	}
 
 	return lib;
@@ -583,9 +589,7 @@ CORE_DYLIB_FUNC void sys_close_lib(dylib_t lib) {
 
 	char* error = dlerror();
 	if (error) {
-		sys_print_err("Error closing library: ");
-		sys_print_err(error);
-		sys_print_err("\n");
+		CORE_PRINT_ERROR(error);
 	}
 }
 

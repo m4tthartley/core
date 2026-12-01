@@ -19,7 +19,7 @@
 
 
 #define VERSION_MAJOR 3
-#define VERSION_MINOR 2
+#define VERSION_MINOR 3
 #define VERSION_PATCH 0
 #define VERSION_CREATEB(major, minor, patch) (#major "." #minor "." #patch)
 #define VERSION_CREATEA(major, minor, patch) VERSION_CREATEB(major, minor, patch)
@@ -150,7 +150,7 @@ int main(int argc, char** argv) {
 	strsetallocproc(alloc, NULL);
 
 	escape_color(escape_basic_color(ESCAPE_YELLOW, 1));
-	print("Builder %s \n\n", VERSION);
+	print("Core Build %s \n\n", VERSION);
 	escape_mode(ESCAPE_RESET);
 
 	for (int i=1; i<argc; ++i) {
@@ -169,7 +169,7 @@ int main(int argc, char** argv) {
 				sys_close(handle);
 
 				escape_basic_color(ESCAPE_GREEN, _True);
-				print("[%s] \n", path);
+				print("[%s] ", path);
 			} else {
 				print_err("too many directories \n");
 				print_usage();
@@ -183,6 +183,10 @@ int main(int argc, char** argv) {
 
 		if (arg[0] == '-' && arg[1] == 'E') {
 			ext_list = arg + 2;
+		}
+
+		if (strcompare(arg, "--debug")) {
+			debugMode = TRUE;
 		}
 	}
 
@@ -198,7 +202,7 @@ int main(int argc, char** argv) {
 	}
 
 	escape_basic_color(ESCAPE_BLUE, 1);
-	print("{%s} \n\n\n", build_command);
+	print("{%s} \n", build_command);
 	escape_mode(ESCAPE_RESET);
 
 	signal(SIGINT, signal_handler);

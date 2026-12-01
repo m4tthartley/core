@@ -17,6 +17,7 @@
 
 int fd;
 stat_t watchFds[64];
+bool_t debugMode = FALSE;
 
 void AddWatch(char* path)
 {
@@ -29,7 +30,6 @@ void AddWatch(char* path)
 	stat_t info = sys_stat(path);
 	assert(info.is_directory);
 	watchFds[addfd] = info;
-	print("%s -> %i \n", path, addfd);
 
 	sys_listing_t listing = sys_listing(path);
 	while (sys_next(&listing)) {
@@ -37,6 +37,52 @@ void AddWatch(char* path)
 			AddWatch(strformat("%s/%s", path, listing.file.filename));
 		}
 	}
+}
+
+void PrintNotifyEvent(struct inotify_event* event, char* path)
+{
+	print("notify event: %s, ", path);
+
+	switch (event->mask) {
+		case IN_ACCESS:
+			print("IN_ACCESS");
+			break;
+		case IN_ATTRIB:
+			print("IN_ATTRIB");
+			break;
+		case IN_CLOSE_WRITE:
+			print("IN_CLOSE_WRITE");
+			break;
+		case IN_CLOSE_NOWRITE:
+			print("IN_CLOSE_NOWRITE");
+			break;
+		case IN_CREATE:
+			print("IN_CREATE");
+			break;
+		case IN_DELETE:
+			print("IN_DELETE");
+			break;
+		case IN_DELETE_SELF:
+			print("IN_DELETE_SELF");
+			break;
+		case IN_MODIFY:
+			print("IN_MODIFY");
+			break;
+		case IN_MOVE_SELF:
+			print("IN_MOVE_SELF");
+			break;
+		case IN_MOVED_FROM:
+			print("IN_MOVED_FROM");
+			break;
+		case IN_MOVED_TO:
+			print("IN_MOVED_TO");
+			break;
+		case IN_OPEN:
+			print("IN_OPEN");
+			break;
+	}
+
+	print("\n");
 }
 
 void Run(char** dirs, int count, void (*callback)(char* file))
@@ -62,6 +108,10 @@ void Run(char** dirs, int count, void (*callback)(char* file))
 			if (event->wd < array_size(watchFds)) {
 				char path[MAX_PATH_LENGTH];
 				sprint(path, MAX_PATH_LENGTH, "%s/%s", watchFds[event->wd].filename, event->name);
+				
+				if (debugMode) {
+					PrintNotifyEvent(event, path);
+				}
 
 				if (event->mask & IN_CREATE) {
 					stat_t info = sys_stat(path);

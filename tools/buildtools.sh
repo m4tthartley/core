@@ -18,4 +18,4 @@ clang $(coreconfig) fontpacker.c -o ../bin/fontpacker
 
 # BUILDER
 options="-std=c99 -g -Wno-deprecated-declarations"
-clang builder/builder.c -o ../bin/builder $options $(coreconfig)
+clang builder/builder.c -o ../bin/corebuild $options $(coreconfig)
