@@ -732,6 +732,7 @@ gltf_model_t gltf_load(void* data)
 				// pos = vec3(pos.x, pos.z, pos.y);
 				
 				vertices[i].pos = Mul4_4x4(vec4f3(pos, 1), transform).xyz;
+				SWAP(vertices[i].pos.y, vertices[i].pos.z);
 				// vertices[i].pos = add3(vertices[i].pos, translation);
 				// vertices[i].normal = Mul4_4x4(vec4f3(mul3f(normal, -1), 0), Mul4x4(rotationMatrix, zupRotation)).xyz;
 				vertices[i].normal = Mul4_4x4(vec4f3(normal, 0), Mul4x4(rotationMatrix, engineAdjustRotation)).xyz;

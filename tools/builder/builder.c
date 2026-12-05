@@ -19,7 +19,7 @@
 
 
 #define VERSION_MAJOR 3
-#define VERSION_MINOR 3
+#define VERSION_MINOR 4
 #define VERSION_PATCH 0
 #define VERSION_CREATEB(major, minor, patch) (#major "." #minor "." #patch)
 #define VERSION_CREATEA(major, minor, patch) VERSION_CREATEB(major, minor, patch)
@@ -30,7 +30,7 @@ char* directories[64] = {0};
 int directory_count = 0;
 char* build_command = "./build.sh";
 char* ext_list = "c,h,cpp,hpp,sh,bat";
-uint64_t lastBuildTime;
+uint64_t lastBuildTime = 0;
 
 char* exts[64];
 int extCount = 0;
@@ -39,20 +39,7 @@ void* alloc(void* state, size_t size) {
 	return malloc(size);
 }
 
-int build(char* filename) {
-	file_t file = sys_open(filename);
-	stat_t stat = sys_fstat(file);
-	uint64_t fileTime = stat.modified;
-	sys_close(file);
-
-	if (fileTime < lastBuildTime) {
-		return 0;
-	}
-	
-	escape_basic_color(ESCAPE_BLUE, 1);
-	print("\n[%s] \n\n", filename);
-	escape_mode(ESCAPE_RESET);
-
+int build() {
 	char* cmd = strformat("sh %s", build_command);
 	f64 start = time_get_seconds();
 	int result = system(cmd);
@@ -61,11 +48,11 @@ int build(char* filename) {
 	float time = (end-start);
 	if(!result) {
 		escape_color(ESCAPE_GREEN);
-		print("\nbuild successful (%fs) \n", time);
+		print("\nbuild successful (%fs) \n\n", time);
 		escape_mode(ESCAPE_RESET);
 	} else {
 		escape_color(ESCAPE_RED);
-		print("\nbuild failed (%fs) \n", time);
+		print("\nbuild failed (%fs) \n\n", time);
 		escape_mode(ESCAPE_RESET);
 	}
 
@@ -110,10 +97,10 @@ int build(char* filename) {
 // 	}
 // }
 
-void callback(char* file) {
+void callback(char* filename) {
 
 	char* parts[8];
-	int numParts = strsplit(parts, 8, file, ".");
+	int numParts = strsplit(parts, 8, filename, ".");
 	char* ext = parts[numParts-1];
 
 	_Bool doBuild = _False;
@@ -125,7 +112,22 @@ void callback(char* file) {
 	}
 
 	if (doBuild) {
-		build(file);
+		file_t file = sys_open(filename);
+		stat_t stat = sys_fstat(file);
+		uint64_t fileTime = stat.modified;
+		sys_close(file);
+
+		if (fileTime < lastBuildTime) {
+			return;
+		}
+		
+		if (debugMode) {
+			escape_basic_color(ESCAPE_BLUE, 1);
+			print("\n[%s] \n\n", filename);
+			escape_mode(ESCAPE_RESET);
+		}
+
+		build();
 	}
 }
 
@@ -150,7 +152,7 @@ int main(int argc, char** argv) {
 	strsetallocproc(alloc, NULL);
 
 	escape_color(escape_basic_color(ESCAPE_YELLOW, 1));
-	print("Core Build %s \n\n", VERSION);
+	print("\nCore Build %s \n", VERSION);
 	escape_mode(ESCAPE_RESET);
 
 	for (int i=1; i<argc; ++i) {
@@ -205,9 +207,15 @@ int main(int argc, char** argv) {
 	print("{%s} \n", build_command);
 	escape_mode(ESCAPE_RESET);
 
-	signal(SIGINT, signal_handler);
-	lastBuildTime = sys_timeofday();
+	print("\n");
 
+	signal(SIGINT, signal_handler);
+	// lastBuildTime = sys_timeofday();
+
+	// Run the build once before starting the notify loop
+	build();
+
+	// Run inotify loop
 	Run(directories, directory_count, callback);
 
 	return 0;

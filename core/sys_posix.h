@@ -264,7 +264,7 @@ CORE_TIME_FUNC char* sys_format_time(time_t timestamp) {
 		date->tm_sec);
 
 	// Todo: EW
-	char* result = malloc(strlen(buffer));
+	char* result = malloc(strlen(buffer) + 1);
 	strcpy(result, buffer);
 	return result;
 }
