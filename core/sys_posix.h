@@ -3,10 +3,13 @@
 //  Copyright 2023 GiantJelly. All rights reserved.
 //
 
+#include "sys.h"
+
 #include <sys/mman.h>
 #include <fcntl.h>
 #include <errno.h>
 #include <unistd.h>
+#include <sys/sysinfo.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <dirent.h>
@@ -14,10 +17,10 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
-
 #include <dlfcn.h>
-
-#include "sys.h"
+#include <pthread.h>
+#include <sched.h>
+#include <semaphore.h>
 
 // char* error_with_source_location(char* errstr, char* file, int line_number) {
 // 	char* buffer = malloc(64);
@@ -26,6 +29,11 @@
 // }
 // #define strerror(err)\
 // 	error_with_source_location(strerror(errno), __FILE__, __LINE__)
+
+
+#ifndef assert
+#	define assert(exp) if(!(exp)) { printf("Assertion failed (" #exp ") in function \"%s\" \n", __FUNCTION__); fflush(stdout); (*(volatile int*)0 = 0); }
+#endif
 
 
 #if defined(CORE_SYS_DEBUG_PRINT) || defined(CORE_DEBUG_PRINT)
@@ -131,7 +139,169 @@ CORE_MEMORY_FUNC void sys_copy_memory(void* dest, void* src, size_t size) {
 }
 
 
-// Threading and atomic operations
+// Multi-Threading
+// typedef struct {
+// 	pthread_t handle;
+// } sys_thread_t;
+
+int sys_num_logical_procesors()
+{
+	// long processors = sysconf(_SC_NPROCESSORS_ONLN);
+	int processors = get_nprocs();
+	return processors;
+}
+
+sys_thread_t sys_create_thread(sys_thread_routine_t routine, void* userData)
+{
+	pthread_attr_t attr;
+	pthread_attr_init(&attr);
+	pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+	sys_thread_t thread;
+	pthread_create(&thread, &attr, routine, userData);
+	pthread_attr_destroy(&attr);
+	return thread;
+}
+
+sys_thread_t sys_get_thread()
+{
+	sys_thread_t thread = pthread_self();
+	return thread;
+}
+
+void sys_thread_affinity(sys_thread_t thread, int core)
+{
+#if 0
+	cpu_set_t cpuset = {0};
+	cpuset.__bits[0] = 1 << i;
+#else
+	cpu_set_t cpuset;
+	CPU_ZERO(&cpuset);
+	CPU_SET(core, &cpuset);
+#endif
+
+	pthread_setaffinity_np(thread, sizeof(cpu_set_t), &cpuset);
+}
+
+void sys_thread_affinity_mask(sys_thread_t thread, int mask)
+{
+#if 0
+	cpu_set_t cpuset = {0};
+	cpuset.__bits[0] = mask;
+#else
+	cpu_set_t cpuset;
+	CPU_ZERO(&cpuset);
+	for (int i=0; i<sizeof(mask); ++i) {
+		if (mask & (1<<i)) {
+			CPU_SET(i, &cpuset);
+		}
+	}
+#endif
+
+	pthread_setaffinity_np(thread, sizeof(cpu_set_t), &cpuset);
+}
+
+void* sys_wait_for_thread(sys_thread_t thread)
+{
+	void* returnValue;
+	pthread_join(thread, &returnValue);
+	return returnValue;
+}
+
+void sys_init_mutex(sys_mutex_t* mutex)
+{
+	if (!mutex->initialized) {
+		pthread_mutex_init(&mutex->handle, NULL);
+		mutex->initialized = true;
+	}
+}
+
+void sys_lock_mutex(sys_mutex_t* mutex)
+{
+	assert(mutex->initialized);
+
+	pthread_mutex_lock(&mutex->handle);
+}
+
+void sys_unlock_mutex(sys_mutex_t* mutex)
+{
+	pthread_mutex_unlock(&mutex->handle);
+}
+
+void sys_init_cond(sys_cond_t* cond)
+{
+	if (!cond->initialized) {
+		pthread_cond_init(&cond->handle, NULL);
+		cond->initialized = true;
+	}
+}
+
+void sys_wait_for_cond(sys_cond_t* cond, sys_mutex_t* mutex)
+{
+	assert(cond->initialized);
+
+	pthread_cond_wait(&cond->handle, &mutex->handle);
+}
+
+void sys_signal_cond(sys_cond_t* cond)
+{
+	assert(cond->initialized);
+
+	// NOTE: Don't get confused that this function is called signal but calls broadcast
+	// 		maybe it's not a good idea
+	pthread_cond_broadcast(&cond->handle);
+}
+
+void sys_init_sem(sys_sem_t* sem, uint32_t initialValue)
+{
+	if (!sem->initialized) {
+		sem_init(&sem->handle, 0, initialValue);
+		sem->initialized = true;
+	}
+}
+
+void sys_post_sem(sys_sem_t* sem)
+{
+	assert(sem->initialized);
+
+	sem_post(&sem->handle);
+}
+
+void sys_wait_for_sem(sys_sem_t* sem)
+{
+	assert(sem->initialized);
+
+	sem_wait(&sem->handle);
+}
+
+int sys_atomic_swap32(int *ptr, int swap)
+{
+	return __sync_lock_test_and_set_4((long volatile*)ptr, swap);
+
+	// int ret;
+	// __atomic_exchange(ptr, &swap, &ret, __ATOMIC_RELAXED);
+}
+
+bool sys_atomic_compare_swap32(void *ptr, int cmp, int swap)
+{
+	return __sync_val_compare_and_swap_4((long volatile*)ptr, swap, cmp) == cmp;
+}
+
+int sys_atomic_add32(void *ptr, int value)
+{
+	return __sync_fetch_and_add((long volatile*)ptr, value);
+}
+
+int sys_atomic_sub32(void *ptr, int value)
+{
+	return __sync_fetch_and_sub_4((long volatile*)ptr, value);
+}
+
+int sys_atomic_read32(int32_t *ptr)
+{
+	// __atomic_load(ptr, ptr, __ATOMIC_RELAXED);
+	return __sync_fetch_and_add((long volatile*)ptr, 0);
+}
+
 // typedef b32 core_barrier_t;
 
 // void core_barrier_start(volatile core_barrier_t* barrier) {
@@ -146,25 +316,25 @@ CORE_MEMORY_FUNC void sys_copy_memory(void* dest, void* src, size_t size) {
 // 	__sync_lock_test_and_set((long volatile*)barrier, FALSE);
 // }
 
-int sync_swap32(void *ptr, int swap) {
-	return __sync_lock_test_and_set((long volatile*)ptr, swap);
-}
+// int sync_swap32(void *ptr, int swap) {
+// 	return __sync_lock_test_and_set((long volatile*)ptr, swap);
+// }
 
-_Bool sync_compare_swap32(void *ptr, int cmp, int swap) {
-	return __sync_val_compare_and_swap((long volatile*)ptr, swap, cmp) == cmp;
-}
+// _Bool sync_compare_swap32(void *ptr, int cmp, int swap) {
+// 	return __sync_val_compare_and_swap((long volatile*)ptr, swap, cmp) == cmp;
+// }
 
-int sync_add32(void *ptr, int value) {
-	return __sync_fetch_and_add((long volatile*)ptr, value);
-}
+// int sync_add32(void *ptr, int value) {
+// 	return __sync_fetch_and_add((long volatile*)ptr, value);
+// }
 
-int sync_sub32(void *ptr, int value) {
-	return __sync_fetch_and_sub((long volatile*)ptr, value);
-}
+// int sync_sub32(void *ptr, int value) {
+// 	return __sync_fetch_and_sub((long volatile*)ptr, value);
+// }
 
-int sync_read32(void *ptr) {
-	return __sync_fetch_and_add((long volatile*)ptr, 0);
-}
+// int sync_read32(void *ptr) {
+// 	return __sync_fetch_and_add((long volatile*)ptr, 0);
+// }
 
 
 // Message Box

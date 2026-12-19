@@ -14,6 +14,8 @@
 #endif
 #define _XOPEN_SOURCE 700
 
+#define _GNU_SOURCE 1
+
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
@@ -70,19 +72,86 @@ void sys_print_err(char* str);
 
 
 // Threading
-typedef _Bool thread_barrier_t;
+// typedef _Bool thread_barrier_t;
 
-inline void thread_lock_barrier(volatile thread_barrier_t* barrier) {
-	int num = 0;
-	// Todo: what size are these working with?
-	while (!__sync_bool_compare_and_swap((long volatile*)barrier, _True, _False)) {
-		++num;
-	}
-}
+// inline void thread_lock_barrier(volatile thread_barrier_t* barrier) {
+// 	int num = 0;
+// 	// Todo: what size are these working with?
+// 	while (!__sync_bool_compare_and_swap((long volatile*)barrier, _True, _False)) {
+// 		++num;
+// 	}
+// }
 
-inline void thread_unlock_barrier(volatile thread_barrier_t* barrier) {
-	__sync_lock_test_and_set((long volatile*)barrier, _False);
-}
+// inline void thread_unlock_barrier(volatile thread_barrier_t* barrier) {
+// 	__sync_lock_test_and_set((long volatile*)barrier, _False);
+// }
+
+#ifdef __LINUX__
+
+#include <pthread.h>
+#include <semaphore.h>
+
+typedef pthread_t sys_thread_t;
+
+typedef struct {
+	pthread_mutex_t handle;
+	bool initialized;
+} sys_mutex_t;
+
+typedef struct {
+	pthread_cond_t handle;
+	bool initialized;
+} sys_cond_t;
+
+typedef struct {
+	sem_t handle;
+	bool initialized;
+} sys_sem_t;
+
+// pthread_cond_t d;
+
+#endif
+
+typedef void* (*sys_thread_routine_t)(void *);
+
+int sys_num_logical_procesors();
+sys_thread_t sys_create_thread(sys_thread_routine_t routine, void* userData);
+sys_thread_t sys_get_thread();
+void sys_thread_affinity(sys_thread_t thread, int core);
+void sys_thread_affinity_mask(sys_thread_t thread, int mask);
+void* sys_wait_for_thread(sys_thread_t thread);
+void sys_init_mutex(sys_mutex_t* mutex);
+void sys_lock_mutex(sys_mutex_t* mutex);
+void sys_unlock_mutex(sys_mutex_t* mutex);
+void sys_init_cond(sys_cond_t* cond);
+void sys_wait_for_cond(sys_cond_t* cond, sys_mutex_t* mutex);
+void sys_signal_cond(sys_cond_t* cond);
+void sys_init_sem(sys_sem_t* sem, uint32_t initialValue);
+void sys_post_sem(sys_sem_t* sem);
+void sys_wait_for_sem(sys_sem_t* sem);
+
+int sys_atomic_swap32(int *ptr, int swap);
+bool sys_atomic_compare_swap32(void *ptr, int cmp, int swap);
+int sys_atomic_add32(void *ptr, int value);
+int sys_atomic_sub32(void *ptr, int value);
+int sys_atomic_read32(int32_t *ptr);
+
+
+// ATOMICS
+// typedef struct {
+// #ifdef __WIN32__
+// 	CRITICAL_SECTION handle;
+// #endif
+// } critical_section_t;
+
+// void init_critical_section(critical_section_t* section);
+// void enter_critical_section(critical_section_t* section);
+// void exit_critical_section(critical_section_t* section);
+// int sync_swap32(void *ptr, int swap);
+// _Bool sync_compare_swap32(void *ptr, int cmp, int swap);
+// int sync_add32(void *ptr, int value);
+// int sync_sub32(void *ptr, int value);
+// int sync_read32(void *ptr);
 
 
 #ifdef __WIN32__
@@ -126,23 +195,6 @@ CORE_MEMORY_FUNC void* sys_alloc_memory(size_t size);
 CORE_MEMORY_FUNC void sys_free_memory(void* addr, size_t size);
 CORE_MEMORY_FUNC void sys_zero_memory(void* addr, size_t size);
 CORE_MEMORY_FUNC void sys_copy_memory(void* dest, void* src, size_t size);
-
-
-// ATOMICS
-typedef struct {
-#ifdef __WIN32__
-	CRITICAL_SECTION handle;
-#endif
-} critical_section_t;
-
-void init_critical_section(critical_section_t* section);
-void enter_critical_section(critical_section_t* section);
-void exit_critical_section(critical_section_t* section);
-int sync_swap32(void *ptr, int swap);
-_Bool sync_compare_swap32(void *ptr, int cmp, int swap);
-int sync_add32(void *ptr, int value);
-int sync_sub32(void *ptr, int value);
-int sync_read32(void *ptr);
 
 
 // TIME
