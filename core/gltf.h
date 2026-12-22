@@ -49,7 +49,6 @@ typedef struct {
 } gltf_model_t;
 
 
-#define CORE_IMPL 
 #ifdef CORE_IMPL
 
 #include "json.h"
@@ -738,7 +737,7 @@ gltf_model_t gltf_load(void* data)
 				vertices[i].normal = Mul4_4x4(vec4f3(normal, 0), Mul4x4(rotationMatrix, engineAdjustRotation)).xyz;
 				// vertices[i].color = vec3(0.8f, 0.5f, 0.2f);
 				vertices[i].color = vec3f(1);
-				vertices[i].uv = uv.xy;
+				vertices[i].uv = vec2(uv.x, 1.0f - uv.y);
 				// mesh->vertices[i].normal = normalize3(mat3_mul_vec3(inverseRotTransform, normal));
 			}
 

@@ -58,7 +58,6 @@ json_value_t* Json_Parse(void* data, uint32_t length);
 void Json_PrintValue(json_value_t* value);
 
 
-#define CORE_IMPL 
 #ifdef CORE_IMPL
 
 

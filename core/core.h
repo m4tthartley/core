@@ -279,6 +279,7 @@ _Bool strncompare(char* a, char* b, u64 n);
 
 char* strfind(char* str, char* find);
 int strfindn(char* str, char* find);
+char* strfindreverse(char* str, char* find);
 
 char* strappend(char* str, char* append);
 void strbappend(char* dest, char* src, int buf_size);
@@ -779,7 +780,9 @@ void strsetallocproc(CORE_ALLOC_PROC proc, void* user_state) {
 }
 
 void* default_str_alloc_proc(void* userState, size_t size) {
+#ifndef CORE_DISABLE_MALLOC_WARNING
 	sys_print_err("No alloc proc set, defaulting to malloc... \n");
+#endif
 	return malloc(size);
 }
 
@@ -986,6 +989,16 @@ int strfindn(char* str, char* find) {
 		}
 	}
 	return result;
+}
+char* strfindreverse(char* str, char* find) {
+	int len = strsize(str);
+	int findLen = strsize(find);
+	for(int i=len-findLen; i>=0; --i) {
+		if(strncompare(str+i, find, findLen)) {
+			return str+i;
+		}
+	}
+	return NULL;
 }
 
 // TODO in string functions that create new allocations,
