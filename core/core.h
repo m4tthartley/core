@@ -781,7 +781,7 @@ void strsetallocproc(CORE_ALLOC_PROC proc, void* user_state) {
 
 void* default_str_alloc_proc(void* userState, size_t size) {
 #ifndef CORE_DISABLE_MALLOC_WARNING
-	sys_print_err("No alloc proc set, defaulting to malloc... \n");
+	sys_print_err("No string alloc proc set, defaulting to malloc... \n");
 #endif
 	return malloc(size);
 }

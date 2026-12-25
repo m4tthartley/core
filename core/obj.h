@@ -8,6 +8,7 @@
 
 
 #include "core.h"
+#include "core/sys.h"
 
 
 #ifdef CORE_IMPL
@@ -34,6 +35,27 @@ typedef struct {
 } obj_parser_t;
 
 typedef struct {
+	char* name;
+	vec3_t ka;
+	vec3_t kd;
+	vec3_t ks;
+	float ns;
+	float d;
+	float tr;
+	vec3_t tf;
+	float ni;
+	int illum;
+	char* mapKa;
+	char* mapKd;
+	char* mapKs;
+	char* mapNs;
+	char* mapD;
+	char* mapBump;
+	char* mapDisp;
+	char* mapStencil;
+} obj_material_t;
+
+typedef struct {
 	int vertexIndex;
 	int normalIndex;
 	int texcoordIndex;
@@ -41,20 +63,27 @@ typedef struct {
 
 typedef struct {
 	char* name;
-	vec3_t* vertices;
-	vec3_t* normals;
-	vec2_t* texcoords;
+	// vec3_t* vertices;
+	// vec3_t* normals;
+	// vec2_t* texcoords;
 	obj_index_t* indices;
 
-	int numVertices;
-	int numNormals;
-	int numTexcoords;
+	// int numVertices;
+	// int numNormals;
+	// int numTexcoords;
 	int numIndices;
+	obj_material_t* material;
 } obj_mesh_t;
 
 typedef struct {
+	vec3_t* vertices;
+	vec3_t* normals;
+	vec2_t* texcoords;
+	int vertexCount;
+	int normalCount;
+	int texcoordCount;
 	obj_mesh_t* meshes;
-	int numMeshes;
+	int meshCount;
 } obj_model_t;
 
 
@@ -125,7 +154,7 @@ char* obj_read_token(obj_parser_t* p)
 	}
 
 	if (obj_is_newline_char(*p->cursor)) {
-		++p->cursor;
+		// ++p->cursor;
 		// if (obj_is_newline_char(*p->cursor)) {
 		// 	++p->cursor;
 		// }
@@ -161,17 +190,172 @@ char* obj_read_token(obj_parser_t* p)
 	return token;
 }
 
-obj_model_t load_obj(void* data, size_t size)
+void obj_next_line(obj_parser_t* p)
 {
-	// obj_mesh_t* meshes;
-	// int numMeshes = 0;
-	obj_model_t model = {0};
-	obj_mesh_t* currentMesh = NULL;
+	while (!obj_is_newline_char(*p->cursor)) {
+		if (!obj_step_cursor(p)) {
+			return;
+		}
+	}
 
+	obj_step_cursor(p);
+}
+
+void* obj_load_file(char* path, size_t* sizeOut)
+{
+	file_t fd = sys_open(path);
+	if (!fd) {
+		return NULL;
+	}
+
+	stat_t info = sys_fstat(fd);
+	void* data = obj_alloc_memory(info.size);
+	sys_read(fd, 0, data, info.size);
+	sys_close(fd);
+
+	*sizeOut = info.size;
+	return data;
+}
+
+obj_material_t* obj_find_material(obj_material_t* mats, int matCount, char* name)
+{
+	for (int i=0; i<matCount; ++i) {
+		if (strcompare(mats[i].name, name)) {
+			return mats + i;
+		}
+	}
+
+	return NULL;
+}
+
+obj_material_t* obj_load_mtl(char* file, char* dir, int* countOut)
+{
+	size_t size;
+	char* filepath = strformat("%s/%s", dir, file);
+	void* mtlData = obj_load_file(filepath, &size);
+	if (!mtlData) {
+		sys_print_err("Failed to load MTL file: ");
+		sys_print_err(filepath);
+		sys_print_err("\n");
+		return NULL;
+	}
+
+	obj_parser_t parser = {
+		.data = mtlData,
+		.cursor = mtlData,
+		.dataSize = size
+	};
+
+	int mtlCount = 0;
+
+	while (!parser.eof) {
+		char* token = obj_read_token(&parser);
+		
+		if (strcompare(token, "newmtl")) {
+			// char* name = obj_read_token(&parser);
+			++mtlCount;
+		}
+
+		obj_next_line(&parser);
+	}
+
+	if (!mtlCount) {
+		return NULL;
+	}
+	obj_material_t* mats = obj_alloc_memory(sizeof(obj_material_t) * mtlCount);
+	int matIndex = 0;
+
+	parser = (obj_parser_t){
+		.data = mtlData,
+		.cursor = mtlData,
+		.dataSize = size
+	};
+
+	obj_material_t* mat = mats;
+
+	while (!parser.eof) {
+		char* token = obj_read_token(&parser);
+		
+		if (strcompare(token, "newmtl")) {
+			mat = mats + matIndex;
+			++matIndex;
+			char* name = obj_read_token(&parser);
+			mat->name = name;
+		}
+
+		if (strcompare(token, "Ka")) {
+			mat->ka = vec3(
+				atof(obj_read_token(&parser)),
+				atof(obj_read_token(&parser)),
+				atof(obj_read_token(&parser))
+			);
+		}
+
+		if (strcompare(token, "Kd")) {
+			mat->kd = vec3(
+				atof(obj_read_token(&parser)),
+				atof(obj_read_token(&parser)),
+				atof(obj_read_token(&parser))
+			);
+		}
+
+		if (strcompare(token, "Ks")) {
+			mat->ks = vec3(
+				atof(obj_read_token(&parser)),
+				atof(obj_read_token(&parser)),
+				atof(obj_read_token(&parser))
+			);
+		}
+
+		if (strcompare(token, "Ns")) {
+			mat->ns = atof(obj_read_token(&parser));
+		}
+
+		if (strcompare(token, "map_Kd")) {
+			char* imageFile = obj_read_token(&parser);
+			imageFile = strstore(strformat("%s/%s", dir, imageFile));
+			mat->mapKd = imageFile;
+		}
+
+		obj_next_line(&parser);
+	}
+
+	*countOut = mtlCount;
+
+	return mats;
+}
+
+obj_model_t load_obj(char* path)
+{
+	size_t dataSize;
+	void* data = obj_load_file(path, &dataSize);
+	if (!data) {
+		sys_print_err("Failed to load OBJ file: ");
+		sys_print_err(path);
+		sys_print_err("\n");
+	}
+
+	// TODO: Non buffer version of split
+	// char* split[MAX_PATH_LENGTH];
+	// int splitSize = strsplit(split, MAX_PATH_LENGTH, path, "/");
+	// char* lastPartLoc = strfind(path, split[splitSize-1]);
+	// char* dir = strstore(strsubstr(path, 0, lastPartLoc-path-1));
+	// print("dir %s \n", dir);
+	// print("dir %s \n", dirname(path));
+
+	// char* str = strstore("./assets/test/dragon.obj");
+	// print("dir %s \n", dirname(str));
+
+	char* dir = sys_file_dir(path);
+
+	// obj_model_t model = {0};
+	obj_mesh_t* meshes = NULL;
+	int meshCount = 0;
+	
 	obj_parser_t parser = {
 		.data = data,
 		.cursor = data,
-		.dataSize = size
+		.dataSize = dataSize
 	};
 
 	print("Loading obj... \n");
@@ -180,78 +364,117 @@ obj_model_t load_obj(void* data, size_t size)
 		char* token = obj_read_token(&parser);
 		// print("token: %s \n", token);
 
-		if (strcompare(token, "o")) {
-			++model.numMeshes;
+		if (strcompare(token, "usemtl")) {
+			++meshCount;
 		}
+
+		obj_next_line(&parser);
 	}
 
-	model.meshes = OBJ_ALLOC(sizeof(obj_mesh_t) * model.numMeshes);
-	model.numMeshes = 0;
-	currentMesh = NULL;
+	if (!meshCount) {
+		meshCount = 1;
+	}
+	meshes = OBJ_ALLOC(sizeof(obj_mesh_t) * meshCount);
+	// currentMesh = meshes;
+	// int meshIndex = 0;
+
+	obj_mesh_t* currentMesh = meshes;
 
 	parser = (obj_parser_t){
 		.data = data,
 		.cursor = data,
-		.dataSize = size
+		.dataSize = dataSize
 	};
+
+	obj_material_t* mats = NULL;
+	int matCount = 0;
+	vec3_t* vertices;
+	vec3_t* normals;
+	vec2_t* texcoords;
+	int vertexCount = 0;
+	int normalCount = 0;
+	int texcoordCount = 0;
+	int vertexIndex = 0;
+	int normalIndex = 0;
+	int texcoordIndex = 0;
+	int meshIndex = 0;
 
 	// Precomputer how many elements in each array
 	while (!parser.eof) {
 		char* token = obj_read_token(&parser);
 		// print("token: %s \n", token);
 
-		if (strcompare(token, "o")) {
-			char* name = obj_read_token(&parser);
-			currentMesh = model.meshes + model.numMeshes;
-			++model.numMeshes;
-			currentMesh->name = name;
+		if (strcompare(token, "mtllib")) {
+			char* filename = obj_read_token(&parser);
+			// file_t file = sys_open(filename)
+			mats = obj_load_mtl(filename, dir, &matCount);
 		}
 
+		if (strcompare(token, "usemtl")) {
+			currentMesh = meshes + meshIndex;
+			++meshIndex;
+		}
+
+		// if (strcompare(token, "o")) {
+		// 	char* name = obj_read_token(&parser);
+		// 	currentMesh = meshes + meshIndex;
+		// 	++meshIndex;
+		// 	currentMesh->name = name;
+		// }
+
 		if (strcompare(token, "v")) {
-			++currentMesh->numVertices;
+			++vertexCount;
 		}
 
 		if (strcompare(token, "vt")) {
-			++currentMesh->numTexcoords;
+			++texcoordCount;
 		}
 
 		if (strcompare(token, "vn")) {
-			++currentMesh->numNormals;
+			++normalCount;
 		}
 
-		if (strcompare(token, "f")) {
-			char* index = obj_read_token(&parser);
-			int numIndices = 1;
-			while (index) {
-				index = obj_read_token(&parser);
-				++numIndices;
+		if (currentMesh) {
+			if (strcompare(token, "f")) {
+				char* index = obj_read_token(&parser);
+				int numIndices = 1;
+				while (index) {
+					index = obj_read_token(&parser);
+					++numIndices;
+				}
+
+				currentMesh->numIndices += (numIndices-2)*3;
 			}
-
-			currentMesh->numIndices += (numIndices-2)*3;
 		}
+
+		obj_next_line(&parser);
 	}
 
-	for (int i=0; i<model.numMeshes; ++i) {
-		model.meshes[i].vertices = OBJ_ALLOC(sizeof(vec3_t)*model.meshes[i].numVertices);
-		model.meshes[i].normals = OBJ_ALLOC(sizeof(vec3_t)*model.meshes[i].numNormals);
-		model.meshes[i].texcoords = OBJ_ALLOC(sizeof(vec2_t)*model.meshes[i].numTexcoords);
-		model.meshes[i].indices = OBJ_ALLOC(sizeof(obj_index_t)*model.meshes[i].numIndices);
+	vertices = OBJ_ALLOC(sizeof(vec3_t) * vertexCount);
+	normals = OBJ_ALLOC(sizeof(vec3_t) * normalCount);
+	texcoords = OBJ_ALLOC(sizeof(vec2_t) * texcoordCount);
 
-		model.meshes[i].numVertices = 0;
-		model.meshes[i].numNormals = 0;
-		model.meshes[i].numTexcoords = 0;
-		model.meshes[i].numIndices = 0;
+	for (int i=0; i<meshCount; ++i) {
+		// meshes[i].vertices = OBJ_ALLOC(sizeof(vec3_t)*meshes[i].numVertices);
+		// meshes[i].normals = OBJ_ALLOC(sizeof(vec3_t)*meshes[i].numNormals);
+		// meshes[i].texcoords = OBJ_ALLOC(sizeof(vec2_t)*meshes[i].numTexcoords);
+		meshes[i].indices = OBJ_ALLOC(sizeof(obj_index_t)*meshes[i].numIndices);
+
+		// meshes[i].numVertices = 0;
+		// meshes[i].numNormals = 0;
+		// meshes[i].numTexcoords = 0;
+		meshes[i].numIndices = 0;
 	}
 
 	// Parse again to store data
 	parser = (obj_parser_t){
 		.data = data,
 		.cursor = data,
-		.dataSize = size
+		.dataSize = dataSize
 	};
 
-	model.numMeshes = 0;
-	currentMesh = NULL;
+	meshIndex = 0;
+	currentMesh = meshes;
 
 	obj_index_t preDataOffset = {0};
 
@@ -259,21 +482,30 @@ obj_model_t load_obj(void* data, size_t size)
 		char* token = obj_read_token(&parser);
 		// print("token: %s \n", token);
 
-		if (strcompare(token, "o")) {
-			// Start of object definition
+		// if (strcompare(token, "o")) {
+		// 	// Start of object definition
+		// 	char* name = obj_read_token(&parser);
+
+		// 	// print("object %s \n", name);
+
+		// 	if (currentMesh) {
+		// 		preDataOffset.vertexIndex += currentMesh->numVertices;
+		// 		preDataOffset.normalIndex += currentMesh->numNormals;
+		// 		preDataOffset.texcoordIndex += currentMesh->numTexcoords;
+		// 	}
+
+		// 	currentMesh = meshes + meshIndex;
+		// 	++meshIndex;
+		// 	// print("%s \n", currentMesh->name);
+		// }
+
+		if (strcompare(token, "usemtl")) {
 			char* name = obj_read_token(&parser);
+			currentMesh = meshes + meshIndex;
+			++meshIndex;
 
-			// print("object %s \n", name);
-
-			if (currentMesh) {
-				preDataOffset.vertexIndex += currentMesh->numVertices;
-				preDataOffset.normalIndex += currentMesh->numNormals;
-				preDataOffset.texcoordIndex += currentMesh->numTexcoords;
-			}
-
-			currentMesh = model.meshes + model.numMeshes;
-			++model.numMeshes;
-			// print("%s \n", currentMesh->name);
+			obj_material_t* mat = obj_find_material(mats, matCount, name);
+			currentMesh->material = mat;
 		}
 
 		if (strcompare(token, "v")) {
@@ -283,7 +515,7 @@ obj_model_t load_obj(void* data, size_t size)
 			float f2 = atof(obj_read_token(&parser));
 
 			// print("vertex %f, %f, %f \n", f0, f1, f2);
-			currentMesh->vertices[currentMesh->numVertices++] = vec3(f0, f2, f1);
+			vertices[vertexIndex++] = vec3(f0, f2, f1);
 		}
 
 		if (strcompare(token, "vt")) {
@@ -292,7 +524,7 @@ obj_model_t load_obj(void* data, size_t size)
 			float t1 = atof(obj_read_token(&parser));
 
 			// print("texcoord %f, %f \n", t0, t1);
-			currentMesh->texcoords[currentMesh->numTexcoords++] = vec2(t0, t1);
+			texcoords[texcoordIndex++] = vec2(t0, t1);
 		}
 
 		if (strcompare(token, "vn")) {
@@ -302,25 +534,30 @@ obj_model_t load_obj(void* data, size_t size)
 			float n2 = atof(obj_read_token(&parser));
 
 			// print("normal %f, %f, %f \n", n0, n1, n2);
-			currentMesh->normals[currentMesh->numNormals++] = vec3(n0, n1, n2);
+			normals[normalIndex++] = vec3(n0, n1, n2);
 		}
 
 		if (strcompare(token, "f")) {
 			char* index = obj_read_token(&parser);
-			obj_index_t faces[1024];
+			obj_index_t faces[1024*100];
 			int numFaces = 0;
 			while (index) {
 				// print("face index %s \n", index);
 				char* indexParts[3];
 				strsplit(indexParts, 3, index, "/");
+				int vi = atoi(indexParts[0]) - 1;
+				int ti = atoi(indexParts[1]) - 1;
+				int ni = atoi(indexParts[2]) - 1;
+				if (vi < 0) vi = vertexIndex + vi;
+				if (ti < 0) ti = texcoordIndex + ti;
+				if (ni < 0) ni = normalIndex + ni;
 				faces[numFaces++] = (obj_index_t){
-					.vertexIndex = atoi(indexParts[0]) - 1 - preDataOffset.vertexIndex,
-					.texcoordIndex = atoi(indexParts[1]) - 1 - preDataOffset.normalIndex,
-					.normalIndex = atoi(indexParts[2]) - 1 - preDataOffset.texcoordIndex,
+					.vertexIndex = vi,
+					.texcoordIndex = ti,
+					.normalIndex = ni,
 				};
 				index = obj_read_token(&parser);
 			}
-			++numFaces;
 
 			for (int fi=0; fi<(numFaces-2); ++fi) {
 				currentMesh->indices[currentMesh->numIndices++] = faces[0];
@@ -328,8 +565,20 @@ obj_model_t load_obj(void* data, size_t size)
 				currentMesh->indices[currentMesh->numIndices++] = faces[fi+2];
 			}
 		}
+
+		obj_next_line(&parser);
 	}
 
+	obj_model_t model = {
+		.vertices = vertices,
+		.normals = normals,
+		.texcoords = texcoords,
+		.vertexCount = vertexCount,
+		.normalCount = normalCount,
+		.texcoordCount = texcoordCount,
+		.meshes = meshes,
+		.meshCount = meshCount,
+	};
 	return model;
 }
 

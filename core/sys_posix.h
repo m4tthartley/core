@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <dlfcn.h>
+#include <libgen.h>
 #include <pthread.h>
 #include <sched.h>
 #include <semaphore.h>
@@ -709,12 +710,19 @@ CORE_FILE_FUNC int sys_read_dir(char* path, stat_t* output, int length) {
 	return count;
 }
 
-CORE_FILE_FUNC void sys_current_dir(char* output, size_t size) {
+CORE_FILE_FUNC void sys_current_dir(char* output, size_t size)
+{
 	char* result = getcwd(output, size);
 }
 
-CORE_FILE_FUNC void sys_change_dir(char* path) {
+CORE_FILE_FUNC void sys_change_dir(char* path)
+{
 	chdir(path);
+}
+
+CORE_FILE_FUNC char* sys_file_dir(char* path)
+{
+	return dirname(path);
 }
 
 

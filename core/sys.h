@@ -219,6 +219,7 @@ CORE_FILE_FUNC sys_listing_t 	sys_listing(char* path);
 CORE_FILE_FUNC bool 			sys_next(sys_listing_t* listing);
 CORE_FILE_FUNC void				sys_current_dir(char* output, size_t size);
 CORE_FILE_FUNC void				sys_change_dir(char* path);
+CORE_FILE_FUNC char*			sys_file_dir(char* path);
 
 
 // Dynamic libraries
