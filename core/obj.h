@@ -3,36 +3,13 @@
 	Copyright 2026 GiantJelly. All rights reserved.
 */
 
-#ifndef __CORE_OBJ_HEADER__
-#define __CORE_OBJ_HEADER__
+#ifndef CORE_OBJ_HEADER
+#define CORE_OBJ_HEADER
 
 
 #include "core.h"
 #include "core/sys.h"
 
-
-#ifdef CORE_IMPL
-
-
-#ifndef CORE_ALLOC
-#	define OBJ_ALLOC obj_alloc_memory
-#else
-#	define OBJ_ALLOC CORE_ALLOC
-#endif
-#ifndef CORE_FREE
-#	define OBJ_FREE obj_free_memory
-#else
-#	define OBJ_FREE CORE_FREE
-#endif
-
-
-typedef struct {
-	char* data;
-	size_t dataSize;
-	int parseCursor;
-	char* cursor;
-	bool eof;
-} obj_parser_t;
 
 typedef struct {
 	char* name;
@@ -63,14 +40,7 @@ typedef struct {
 
 typedef struct {
 	char* name;
-	// vec3_t* vertices;
-	// vec3_t* normals;
-	// vec2_t* texcoords;
 	obj_index_t* indices;
-
-	// int numVertices;
-	// int numNormals;
-	// int numTexcoords;
 	int numIndices;
 	obj_material_t* material;
 } obj_mesh_t;
@@ -85,6 +55,32 @@ typedef struct {
 	obj_mesh_t* meshes;
 	int meshCount;
 } obj_model_t;
+
+obj_model_t load_obj(char* path);
+
+
+#ifdef CORE_IMPL
+
+
+#ifndef CORE_ALLOC
+#	define OBJ_ALLOC obj_alloc_memory
+#else
+#	define OBJ_ALLOC CORE_ALLOC
+#endif
+#ifndef CORE_FREE
+#	define OBJ_FREE obj_free_memory
+#else
+#	define OBJ_FREE CORE_FREE
+#endif
+
+
+typedef struct {
+	char* data;
+	size_t dataSize;
+	int parseCursor;
+	char* cursor;
+	bool eof;
+} obj_parser_t;
 
 
 void* obj_alloc_memory(size_t size)

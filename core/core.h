@@ -110,6 +110,8 @@ typedef uint16_t bool16_t;
 typedef uint32_t bool32_t;
 typedef uint64_t bool64_t;
 
+typedef uint8_t byte_t;
+
 
 // General constants and macros
 #undef NULL
