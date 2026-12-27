@@ -653,7 +653,7 @@ gltf_model_t gltf_load(void* data)
 			// mat4_t transform = mat4_mul(mat4_mul(pMatrix, rMatrix), sMatrix);
 			mat4_t zupRotation = RotationX4x4(PI/2);
 			mat4_t yinRotation = RotationZ4x4(PI);
-			mat4_t engineAdjustRotation = Mul4x4(zupRotation, yinRotation);
+			mat4_t engineAdjustRotation = Identity4x4() /*Mul4x4(zupRotation, yinRotation)*/;
 			mat4_t transform = /*Mul4x4(*/Mul4x4(Mul4x4(scaleMatrix, rotationMatrix), translationMatrix)/*, engineAdjustRotation)*/;
 			// transform = mat4_mul(transform, extraRotMatrix);
 			// mat3_t inverseRotTransform = Transpose4x4(mat3_inverse(mat4_mat3(rotationMatrix)));
@@ -731,7 +731,8 @@ gltf_model_t gltf_load(void* data)
 				// pos = vec3(pos.x, pos.z, pos.y);
 				
 				vertices[i].pos = Mul4_4x4(vec4f3(pos, 1), transform).xyz;
-				SWAP(vertices[i].pos.y, vertices[i].pos.z);
+				// SWAP(vertices[i].pos.y, vertices[i].pos.z);
+
 				// vertices[i].pos = add3(vertices[i].pos, translation);
 				// vertices[i].normal = Mul4_4x4(vec4f3(mul3f(normal, -1), 0), Mul4x4(rotationMatrix, zupRotation)).xyz;
 				vertices[i].normal = Mul4_4x4(vec4f3(normal, 0), Mul4x4(rotationMatrix, engineAdjustRotation)).xyz;
@@ -767,6 +768,17 @@ gltf_model_t gltf_load(void* data)
 					}
 				}
 			}
+		}
+	}
+
+	// Convert to Z up
+	// TODO: Maybe have a controllable setting for this
+	for (int m=0; m<model.meshCount; ++m) {
+		gltf_mesh_t* mesh = model.meshes + m;
+		for (int i=0; i<mesh->vertexCount; ++i) {
+			gltf_vertex_t* v = mesh->vertices + i;
+			v->pos = vec3(v->pos.x, -v->pos.z, v->pos.y);
+			v->normal = vec3(v->normal.x, -v->normal.z, v->normal.y);
 		}
 	}
 

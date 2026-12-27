@@ -290,7 +290,6 @@ obj_material_t* obj_load_mtl(char* file, char* dir, int* countOut)
 				atof(obj_read_token(&parser))
 			);
 		}
-
 		if (strcompare(token, "Kd")) {
 			mat->kd = vec3(
 				atof(obj_read_token(&parser)),
@@ -298,7 +297,6 @@ obj_material_t* obj_load_mtl(char* file, char* dir, int* countOut)
 				atof(obj_read_token(&parser))
 			);
 		}
-
 		if (strcompare(token, "Ks")) {
 			mat->ks = vec3(
 				atof(obj_read_token(&parser)),
@@ -306,15 +304,66 @@ obj_material_t* obj_load_mtl(char* file, char* dir, int* countOut)
 				atof(obj_read_token(&parser))
 			);
 		}
-
 		if (strcompare(token, "Ns")) {
 			mat->ns = atof(obj_read_token(&parser));
 		}
+		if (strcompare(token, "d")) {
+			mat->d = atof(obj_read_token(&parser));
+		}
+		if (strcompare(token, "Tr")) {
+			mat->tr = atof(obj_read_token(&parser));
+		}
+		if (strcompare(token, "Tf")) {
+			// ignore, weird to parse
+		}
+		if (strcompare(token, "Ni")) {
+			mat->ni = atof(obj_read_token(&parser));
+		}
+		if (strcompare(token, "illum")) {
+			mat->illum = atoi(obj_read_token(&parser));
+		}
 
+		// TODO: if any of these have optional parameters it will just break.
+		// Parse options fully based on this https://en.wikipedia.org/wiki/Wavefront_.obj_file
+		if (strcompare(token, "map_Ka")) {
+			char* imageFile = obj_read_token(&parser);
+			imageFile = strstore(strformat("%s/%s", dir, imageFile));
+			mat->mapKa = imageFile;
+		}
 		if (strcompare(token, "map_Kd")) {
 			char* imageFile = obj_read_token(&parser);
 			imageFile = strstore(strformat("%s/%s", dir, imageFile));
 			mat->mapKd = imageFile;
+		}
+		if (strcompare(token, "map_Ks")) {
+			char* imageFile = obj_read_token(&parser);
+			imageFile = strstore(strformat("%s/%s", dir, imageFile));
+			mat->mapKs = imageFile;
+		}
+		if (strcompare(token, "map_Ns")) {
+			char* imageFile = obj_read_token(&parser);
+			imageFile = strstore(strformat("%s/%s", dir, imageFile));
+			mat->mapNs = imageFile;
+		}
+		if (strcompare(token, "map_d")) {
+			char* imageFile = obj_read_token(&parser);
+			imageFile = strstore(strformat("%s/%s", dir, imageFile));
+			mat->mapD = imageFile;
+		}
+		if (strcompare(token, "map_bump") || strcompare(token, "bump")) {
+			char* imageFile = obj_read_token(&parser);
+			imageFile = strstore(strformat("%s/%s", dir, imageFile));
+			mat->mapBump = imageFile;
+		}
+		if (strcompare(token, "disp")) {
+			char* imageFile = obj_read_token(&parser);
+			imageFile = strstore(strformat("%s/%s", dir, imageFile));
+			mat->mapDisp = imageFile;
+		}
+		if (strcompare(token, "decal")) {
+			char* imageFile = obj_read_token(&parser);
+			imageFile = strstore(strformat("%s/%s", dir, imageFile));
+			mat->mapStencil = imageFile;
 		}
 
 		obj_next_line(&parser);
@@ -515,7 +564,7 @@ obj_model_t load_obj(char* path)
 			float f2 = atof(obj_read_token(&parser));
 
 			// print("vertex %f, %f, %f \n", f0, f1, f2);
-			vertices[vertexIndex++] = vec3(f0, f2, f1);
+			vertices[vertexIndex++] = vec3(f0, f1, f2);
 		}
 
 		if (strcompare(token, "vt")) {
@@ -567,6 +616,15 @@ obj_model_t load_obj(char* path)
 		}
 
 		obj_next_line(&parser);
+	}
+
+	// Convert to Z up
+	// TODO: Maybe have a controllable setting for this
+	for (int i=0; i<vertexCount; ++i) {
+		vertices[i] = vec3(vertices[i].x, -vertices[i].z, vertices[i].y);
+	}
+	for (int i=0; i<normalCount; ++i) {
+		normals[i] = vec3(normals[i].x, -normals[i].z, normals[i].y);
 	}
 
 	obj_model_t model = {
