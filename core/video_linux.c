@@ -5,6 +5,7 @@
 
 #include "video.h"
 
+#include <X11/X.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <X11/Xlib.h>
@@ -79,7 +80,9 @@ CORE window_t vid_init_window(char* title, int width, int height, int flags)
 	long eventMask = ClientMessage | StructureNotifyMask |
 		KeyPressMask|KeyReleaseMask |
 		ButtonPressMask|ButtonReleaseMask |
-		PointerMotionMask;
+		PointerMotionMask |
+		// ResizeRedirectMask |
+		ConfigureNotify;
 	XSelectInput(display, window, eventMask);
 	XSelectInput(display, root, StructureNotifyMask);
 
@@ -165,11 +168,19 @@ CORE void vid_poll_events(window_t* vid)
 				exit(0);
 				break;
 
-			case ResizeRequest:
-				vid->width = event.xresizerequest.width;
-				vid->height = event.xresizerequest.height;
-				// printf("resize %i, %i \n", event.xresizerequest.width, event.xresizerequest.height);
-				break;
+			// NOTE: Using this instead of the ConfigureNotify version gives strange results
+			// case ResizeRequest:
+			// 	vid->width = event.xresizerequest.width;
+			// 	vid->height = event.xresizerequest.height;
+			// 	printf("resize %i, %i \n", event.xresizerequest.width, event.xresizerequest.height);
+			// 	break;
+
+			case ConfigureNotify: {
+				XConfigureEvent* e = (XConfigureEvent*)&event;
+				vid->width = e->width;
+				vid->height = e->height;
+				// printf("configure notify %i, %i \n", e->width, e->height);
+			} break;
 
 			// case ConfigureNotify:
 			// 	vid->width = event.xconfigure.width;
@@ -215,6 +226,9 @@ CORE void vid_poll_events(window_t* vid)
 				}
 				if (buttonEvent->button == Button3) {
 					_update_button(&vid->mouse.right, state);
+				}
+				if (buttonEvent->button == Button2) {
+					_update_button(&vid->mouse.middle, state);
 				}
 
 				if (buttonEvent->button == Button4) {
@@ -362,4 +376,24 @@ CORE bool vid_key_released(window_t* vid, sys_key_code_t keycode)
 {
 	vid_button_t key = vid_get_key_state(vid, keycode);
 	return key.released;
+}
+
+CORE bool vid_mouse_down(window_t* vid, vid_mouse_button_id_t mouseButton)
+{
+	return vid->mouse.buttons[mouseButton].down;
+}
+
+CORE bool vid_mouse_pressed(window_t* vid, vid_mouse_button_id_t mouseButton)
+{
+	return vid->mouse.buttons[mouseButton].pressed;
+}
+
+CORE bool vid_mouse_released(window_t* vid, vid_mouse_button_id_t mouseButton)
+{
+	return vid->mouse.buttons[mouseButton].released;
+}
+
+CORE vid_point_t vid_mouse_pos(window_t* vid)
+{
+	return vid->mouse.pos;
 }

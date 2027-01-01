@@ -89,6 +89,11 @@ enum {
 };
 
 typedef struct {
+	int x;
+	int y;
+} vid_point_t;
+
+typedef struct {
 	_Bool down;
 	_Bool pressed;
 	_Bool released;
@@ -100,10 +105,7 @@ typedef struct {
 } vid_keyboard_t;
 
 typedef struct {
-	struct {
-		int x;
-		int y;
-	} pos;
+	vid_point_t pos;
 	struct {
 		float x;
 		float y;
@@ -112,8 +114,9 @@ typedef struct {
 		struct {
 			vid_button_t left;
 			vid_button_t right;
+			vid_button_t middle;
 		};
-		vid_button_t buttons[2];
+		vid_button_t buttons[3];
 	};
 	float wheel_dt;
 	struct {
@@ -180,6 +183,13 @@ typedef struct {
 	HWND sysWindow;
 #endif
 } window_t;
+
+
+typedef enum {
+	MOUSE_LEFT = 0,
+	MOUSE_RIGHT = 1,
+	MOUSE_MIDDLE = 2,
+} vid_mouse_button_id_t;
 
 
 #ifdef __SDL__
@@ -292,6 +302,10 @@ CORE vid_button_t vid_get_key_state(window_t* vid, sys_key_code_t keycode);
 CORE bool vid_key_down(window_t* vid, sys_key_code_t keycode);
 CORE bool vid_key_pressed(window_t* vid, sys_key_code_t keycode);
 CORE bool vid_key_released(window_t* vid, sys_key_code_t keycode);
+CORE bool vid_mouse_down(window_t* vid, vid_mouse_button_id_t mouseButton);
+CORE bool vid_mouse_pressed(window_t* vid, vid_mouse_button_id_t mouseButton);
+CORE bool vid_mouse_released(window_t* vid, vid_mouse_button_id_t mouseButton);
+CORE vid_point_t vid_mouse_pos(window_t* vid);
 CORE _Bool vid_message_box(char* title, char* msg, char* yesOption, char* noOption);
 
 CORE void sys_set_clipboard(char* str);

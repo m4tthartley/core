@@ -44,6 +44,7 @@ typedef union {
 	int i[2];
 	uint64_t large;
 } int2_t;
+
 typedef int2_t point_t;
 
 typedef union {
